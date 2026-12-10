@@ -9,6 +9,7 @@ import {
   Banknote,
   ChartNoAxesCombined,
   ChevronRight,
+  Eye,
   FolderTree,
   GripVertical,
   History,
@@ -42,6 +43,7 @@ import { cn } from "@/lib/utils";
 
 const icons = {
   resumen: ChartNoAxesCombined,
+  visitas: Eye,
   pedidos: ShoppingBag,
   productos: Package,
   resenas: Star,

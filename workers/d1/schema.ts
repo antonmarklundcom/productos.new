@@ -1,6 +1,6 @@
 // Generated from the existing MySQL model for the isolated D1 staging build.
 import { sql } from "drizzle-orm";
-import { sqliteTable, integer, text, index, uniqueIndex, foreignKey, check } from "drizzle-orm/sqlite-core";
+import { sqliteTable, integer, text, index, uniqueIndex, foreignKey, check, primaryKey } from "drizzle-orm/sqlite-core";
 import { utcDate } from "./utc-date";
 export * from "../../src/db/enums";
 export * from "../../src/lib/roles";
@@ -659,3 +659,17 @@ export const catalogImportPlans = sqliteTable("catalog_import_plans", {
 export const catalogImportStages = sqliteTable("catalog_import_stages", {
  id:text("id").primaryKey(),importId:text("import_id").notNull(),offset:integer("offset").notNull(),payload:text("payload_json").notNull(),
 },t=>[uniqueIndex("catalog_stage_offset_uq").on(t.importId,t.offset)]);
+
+// First-party visitor statistics (no cookies, no IP stored). Daily aggregates
+// only: `visit_counts` keeps one row per (dimension, Paraguay day, key). The
+// per-day visitor keys and their salts exist only to count unique visitors and
+// rate-limit; they are pruned after the next day (workers/d1/visit-collect.mjs).
+export const visitCounts = sqliteTable("visit_counts", {
+ dim:text("dim").notNull(),day:text("day").notNull(),key:text("key").notNull(),views:integer("views").notNull().default(0),visitors:integer("visitors").notNull().default(0),
+},t=>[primaryKey({columns:[t.dim,t.day,t.key]})]);
+export const visitVisitors = sqliteTable("visit_visitors", {
+ day:text("day").notNull(),visitor:text("visitor").notNull(),views:integer("views").notNull().default(0),minute:integer("minute").notNull().default(0),minuteViews:integer("minute_views").notNull().default(0),
+},t=>[primaryKey({columns:[t.day,t.visitor]})]);
+export const visitSalts = sqliteTable("visit_salts", {
+ day:text("day").primaryKey(),salt:text("salt").notNull(),
+});

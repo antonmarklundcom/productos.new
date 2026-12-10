@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type React from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -25,7 +26,8 @@ import { siteOrigin } from "@/lib/site-url";
  *
  * Es piel: cada tienda puede rediseñar esta página sin tocar nada más.
  */
-export async function PolicyPage({ slug }: { slug: PaginaSlug }) {
+/** `extra`: texto fijo del runtime (p. ej. el contador de visitas de Workers), después del editable. */
+export async function PolicyPage({ slug, extra }: { slug: PaginaSlug; extra?: React.ReactNode }) {
   const pagina = paginaEfectiva(await getStoreSettings(), slug);
   // Unpublished merchant copy stays private. The initial preparation page
   // contains only the honest, store-specific defaults, never disabled custom copy.
@@ -47,6 +49,7 @@ export async function PolicyPage({ slug }: { slug: PaginaSlug }) {
         markdown={cuerpo}
         className="mt-6 text-sm leading-relaxed"
       />
+      {extra}
       <Link href="/contacto" className="mt-6 inline-block text-sm underline underline-offset-4">
         Contacto
       </Link>
