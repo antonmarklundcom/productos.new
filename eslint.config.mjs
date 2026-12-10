@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     ".wrangler/**",
     "build/**",
     "next-env.d.ts",
+    // Agent worktrees (other branches checked out inside this folder) are not this checkout's code.
+    ".claude/**",
   ]),
 ]);
 

@@ -507,3 +507,12 @@ clics de consulta por WhatsApp en Workers Logs. Vacía o ausente lo deja apagado
 Es una variable de ejecución del Worker, no de Hostinger. Revisá privacidad,
 retención y el procedimiento del embudo antes de habilitarla en una tienda.
 [Procedimiento de medición](operations/productos-batch-01-20261106.md#inquiry-measurement)
+
+## Site Pulse (resumen diario hacia el tablero de Anton)
+
+`SITE_PULSE_URL` (variable del Worker) y `SITE_PULSE_TOKEN` (secreto del Worker,
+`wrangler secret put SITE_PULSE_TOKEN`). Con las dos cargadas, el cron diario
+(23:50 Asunción) manda conteos de ayer y hoy al hub Site Pulse. Si falta
+cualquiera de las dos, no se hace ningún pedido. Sólo números: nunca nombres,
+teléfonos, correos, direcciones ni mensajes. Variables de ejecución del Worker,
+no de Hostinger. Detalle y cómo conectarlo: [docs/SITE-PULSE.md](SITE-PULSE.md).
