@@ -30,7 +30,8 @@ Either one missing → the cron does nothing and makes no request.
 1. In Site Pulse: make sure site `productos` exists (registry import), then
    `npm run pulse -- sources add --name productos-site --site productos` (prints the token once).
 2. Here: `npx wrangler secret put SITE_PULSE_TOKEN` (paste the token), and add `"SITE_PULSE_URL": "<hub URL>"` to
-   `vars` in `wrangler.jsonc` (or set it in the dashboard), then deploy as usual.
+   `vars` in `wrangler.jsonc` through a PR (not only in the dashboard: deploys come from `wrangler.jsonc` without
+   `keep_vars`, so a dashboard-only variable is dropped by the next deploy; secrets are kept). The merge deploys it.
 3. After the next 23:50 Asunción run, check the site card in Site Pulse: heartbeat, `visits`/`pageviews`, one deploy
    event, and the sender's "last used" time. Workers Logs show `site_pulse_*` lines only when something failed.
 
