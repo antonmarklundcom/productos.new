@@ -14,7 +14,7 @@ test("owner navigation opens every admin screen without the panel error", async 
   const destinations = await nav
     .getByRole("link")
     .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
-  expect(destinations).toHaveLength(14);
+  expect(destinations).toHaveLength(15);
   for (const href of destinations) {
     if (!href) throw new Error("Admin link is missing its destination");
     const response = await page.goto(href);
