@@ -235,6 +235,85 @@ describe("productJsonLd", () => {
   });
 });
 
+describe("productJsonLd · offers (precio y disponibilidad)", () => {
+  const origin = new URL("https://tienda.com.py");
+  const base = {
+    origin,
+    slug: "adaptador",
+    name: "Adaptador",
+    images: [],
+    variants: [{ sku: "A-1", label: "Único", pricePyg: 89_000, available: 4 }],
+  };
+  type Offer = Record<string, unknown>;
+  // Ida y vuelta por JSON: es lo que llega a la página (los `undefined` no salen).
+  const asJson = (ld: unknown) =>
+    JSON.parse(JSON.stringify(ld)) as { offers?: Offer[] };
+
+  it("con precio y stock: Offer con precio, PYG, url y InStock", () => {
+    expect(asJson(productJsonLd({ ...base, saleMode: "stock" })).offers).toEqual([
+      {
+        "@type": "Offer",
+        sku: "A-1",
+        name: "Único",
+        price: 89_000,
+        priceCurrency: "PYG",
+        itemCondition: "https://schema.org/NewCondition",
+        url: "https://tienda.com.py/producto/adaptador",
+        availability: "https://schema.org/InStock",
+      },
+    ]);
+  });
+
+  it("sin stock: OutOfStock", () => {
+    const ld = productJsonLd({
+      ...base,
+      variants: [{ ...base.variants[0]!, available: 0 }],
+    });
+    expect(asJson(ld).offers?.[0]?.availability).toBe(
+      "https://schema.org/OutOfStock"
+    );
+  });
+
+  it("catálogo de consulta con precio visible: precio sí, disponibilidad y condición no", () => {
+    for (const saleMode of ["enquiry", "showcase"] as const) {
+      expect(asJson(productJsonLd({ ...base, saleMode })).offers).toEqual([
+        {
+          "@type": "Offer",
+          sku: "A-1",
+          name: "Único",
+          price: 89_000,
+          priceCurrency: "PYG",
+          url: "https://tienda.com.py/producto/adaptador",
+        },
+      ]);
+    }
+  });
+
+  it("sin precio (0 o precio oculto): no sale offers", () => {
+    const sinPrecio = productJsonLd({
+      ...base,
+      saleMode: "enquiry",
+      variants: [{ ...base.variants[0]!, pricePyg: 0 }],
+    });
+    expect(asJson(sinPrecio)).not.toHaveProperty("offers");
+
+    const oculto = productJsonLd({ ...base, saleMode: "enquiry", showPrice: false });
+    expect(asJson(oculto)).not.toHaveProperty("offers");
+  });
+
+  it("una variante sin precio no arrastra a las que sí tienen", () => {
+    const ld = productJsonLd({
+      ...base,
+      saleMode: "enquiry",
+      variants: [
+        { sku: "A-0", label: "Sin precio", pricePyg: 0, available: 0 },
+        ...base.variants,
+      ],
+    });
+    expect(asJson(ld).offers?.map((offer) => offer.sku)).toEqual(["A-1"]);
+  });
+});
+
 describe("productJsonLd · reseñas verificadas", () => {
   const base = {
     origin: new URL("https://tienda.com.py"),

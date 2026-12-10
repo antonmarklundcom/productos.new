@@ -198,6 +198,51 @@ export function productJsonLd(input: {
     ? offerShippingLd(input.merchant)
     : null;
   const returnPolicy = input.merchant ? returnPolicyLd(input.merchant) : null;
+  const saleMode = input.saleMode ?? "stock";
+  // Sólo variantes con precio de verdad: 0 es "sin precio" (catálogo de
+  // consulta importado sin precio), no "gratis".
+  const conPrecio =
+    input.showPrice === false
+      ? []
+      : input.variants.filter(
+          (variant) =>
+            Number.isSafeInteger(variant.pricePyg) && variant.pricePyg > 0
+        );
+  const offers =
+    conPrecio.length === 0
+      ? undefined
+      : conPrecio.map((variant) =>
+          saleMode === "stock"
+            ? {
+                "@type": "Offer",
+                sku: variant.sku,
+                name: variant.label,
+                price: variant.pricePyg,
+                priceCurrency: "PYG",
+                itemCondition: "https://schema.org/NewCondition",
+                url,
+                availability:
+                  variant.available > 0
+                    ? "https://schema.org/InStock"
+                    : "https://schema.org/OutOfStock",
+                ...(shippingDetails ? { shippingDetails } : {}),
+                ...(returnPolicy
+                  ? { hasMerchantReturnPolicy: returnPolicy }
+                  : {}),
+              }
+            : // Consulta / muestra: la ficha muestra el precio pero no stock
+              // ("Consultá disponibilidad") y el stock no se lleva en este
+              // modo, así que `availability` no sale. Tampoco la condición:
+              // ningún dato del catálogo dice que sea nuevo.
+              {
+                "@type": "Offer",
+                sku: variant.sku,
+                name: variant.label,
+                price: variant.pricePyg,
+                priceCurrency: "PYG",
+                url,
+              }
+        );
   return {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -207,25 +252,7 @@ export function productJsonLd(input: {
     url,
     brand: input.brand ? { "@type": "Brand", name: input.brand } : undefined,
     sku: input.variants[0]?.sku,
-    offers:
-      (input.saleMode === undefined || input.saleMode === "stock") &&
-      input.showPrice !== false
-        ? input.variants.map((variant) => ({
-            "@type": "Offer",
-            sku: variant.sku,
-            name: variant.label,
-            price: variant.pricePyg,
-            priceCurrency: "PYG",
-            itemCondition: "https://schema.org/NewCondition",
-            url,
-            availability:
-              variant.available > 0
-                ? "https://schema.org/InStock"
-                : "https://schema.org/OutOfStock",
-            ...(shippingDetails ? { shippingDetails } : {}),
-            ...(returnPolicy ? { hasMerchantReturnPolicy: returnPolicy } : {}),
-          }))
-        : undefined,
+    offers,
     ...(conResenas && input.rating
       ? {
           aggregateRating: {
