@@ -18,14 +18,13 @@ live: first-party visitor statistics are counting on productos.com.py.
   - A Googlebot beacon was not counted, and a post from another origin got 403.
   - Only a 16-hex visitor key and the day's salt are stored; no IP.
   - `/admin/visitas` without login redirects to login.
-  - Those 2 test views from the check are in today's numbers.
+  - The 2 test views from the check were removed on Anton's request (counts back to zero, test visitor key deleted).
 
 ## Running now
 Nothing.
 
 ## Needs Anton
 1. Open `/admin/visitas` once on your phone (logged in) and check that it reads well. I can't log in for you.
-2. Optional: say if the 2 test views from today's check should be removed from the numbers (2 views and 1 visitor on 10 Dec, source "Google").
 
 ## Still red
 Nothing.
