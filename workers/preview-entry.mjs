@@ -16,6 +16,7 @@ import { handleCatalogApi } from "./d1/public-endpoints.mjs";
 import { robotsResponse } from "./d1/robots-response.mjs";
 import { handleInquiryMetrics } from "./d1/inquiry-metrics.mjs";
 import { handleVisitBeacon } from "./d1/visit-collect.mjs";
+import { sendSitePulse } from "./d1/site-pulse.mjs";
 export * from "vinext/server/fetch-handler";
 
 const previewWorker = {
@@ -76,6 +77,12 @@ const previewWorker = {
         });
       }
     });
+  },
+  // Daily Site Pulse counts (wrangler.jsonc triggers). No-op unless SITE_PULSE_URL and SITE_PULSE_TOKEN are set;
+  // never throws, so a failed send cannot affect a page or an order.
+  async scheduled(_controller, env, ctx) {
+    if (env.WORKERS_D1_STAGING !== "true" || !env.DB) return;
+    ctx.waitUntil(sendSitePulse(env, { db: env.DB, includeOrders: !catalogOnly }));
   },
 };
 export default previewWorker;

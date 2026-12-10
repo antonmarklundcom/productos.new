@@ -13,6 +13,12 @@ waiting for Anton: visitor statistics built, [PR #29](https://github.com/antonma
   - One sentence on `/privacidad`.
   - Without the migration, the beacon returns 204 and saves nothing, and the admin page shows a notice instead of an error.
 
+## Site Pulse sender (branch `claude/site-pulse-sender-20261210`, on main after PR #29)
+- `workers/d1/site-pulse.mjs` + `scheduled()` in `workers/preview-entry.mjs` + cron `50 2 * * *` (23:50 Asunción) in `wrangler.jsonc`.
+- Sends daily `visits`/`pageviews` (from PR #29's counter), a deploy event and a heartbeat to Site Pulse. `orders`/`revenue` are not sent while the D1 build is catalog-only (orders go through WhatsApp and are not recorded).
+- Off until `SITE_PULSE_URL` (variable) and `SITE_PULSE_TOKEN` (secret) are set; Site Pulse is not online yet. See `docs/SITE-PULSE.md`.
+- Not pushed, not merged; the manager session decides.
+
 ## Running now
 Nothing.
 
