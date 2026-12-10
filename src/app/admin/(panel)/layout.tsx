@@ -21,6 +21,7 @@ const navigation: {
   { id: "resumen", capability: "dashboard", label: "panel.nav.resumen" },
   { id: "pedidos", capability: "pedidos.ver", label: "panel.nav.pedidos" },
   { id: "productos", capability: "productos", label: "panel.nav.productos" },
+  { id: "visitas", capability: "visitas", label: "panel.nav.visitas" },
   { id: "resenas", capability: "resenas", label: "panel.nav.resenas" },
   {
     id: "devoluciones",

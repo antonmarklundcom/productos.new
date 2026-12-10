@@ -1021,6 +1021,7 @@ export const esPY = {
   "panel.nav.envios": "Envíos",
   "panel.nav.banco": "Banco",
   "panel.nav.usuarios": "Usuarios",
+  "panel.nav.visitas": "Visitas",
   "panel.menu.navigation": "Menú del panel",
   "panel.menu.edit": "Editar menú",
   "panel.menu.help":

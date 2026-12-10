@@ -115,6 +115,12 @@ export const CAPABILITIES = [
    * la que se firman los pagos con tarjeta. Owner, sin discusión.
    */
   "integraciones",
+  /**
+   * Las estadísticas de visitas propias (`/admin/visitas`): cuántas vistas y
+   * visitantes por día, de dónde llegan y qué se busca. Son agregados sin
+   * datos personales, pero dicen cómo le va a la tienda: dueño y encargado.
+   */
+  "visitas",
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];
@@ -149,6 +155,7 @@ export const ROLE_CAPABILITIES: Readonly<Record<UserRole, readonly Capability[]>
     // ese pedido como entregado un domingo. Lo que no puede es repartir
     // accesos ni sacar la base del edificio.
     "actividad",
+    "visitas",
   ],
 
   // El mostrador y nada más: ve los pedidos y los despacha. Sin montos, sin

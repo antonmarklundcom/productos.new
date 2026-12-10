@@ -23,6 +23,7 @@ export function d1StagingPlugin(root) {
     ["src/domain/admin-categories","workers/d1/admin-categories.ts"],
     ["src/domain/catalog-import-plan","workers/d1/catalog-import-plan.ts"],
     ["src/domain/store-settings","workers/d1/store-settings.ts"],
+    ["src/domain/visit-stats","workers/d1/visit-stats.ts"],
   ].map(([from,to])=>[normalize(path.resolve(root,from)),path.resolve(root,to)]));
   return {name:"isolated-d1-catalog-pilot",enforce:"pre",
     resolveId(source,importer) {
@@ -108,6 +109,9 @@ ${end}`);
         code = code.replace(repeated, '    getLatestCategoryProducts(CATEGORIAS_INICIALES.map(category => category.slug)).catch(() => []),');
         code = replaceRequired(code,'  getCategoryProducts,\n', '', 'homepage native category import');
       }
+      // The @ alias resolves before resolveId sees it: point the page at the D1 reader explicitly.
+      if(file.endsWith("/admin/(panel)/visitas/page.tsx"))code=replaceRequired(code,/(["'])@\/domain\/visit-stats\1/g,JSON.stringify(path.resolve(root,"workers/d1/visit-stats.ts").replaceAll("\\","/")),"native visit statistics reader");
+      if(file.endsWith("/app/privacidad/page.tsx"))code=replaceRequired(code,'<PolicyPage slug="privacidad" />','<PolicyPage slug="privacidad" extra={<p className="mt-6 text-sm leading-relaxed">Contamos las visitas nosotros mismos, sin cookies ni servicios de terceros: guardamos sólo totales por día (qué páginas se vieron, desde qué sitio llegaron, el país, si fue celular o computadora y qué se buscó en la tienda) y, para no contar dos veces a la misma persona, una clave que cambia cada día, no guarda tu dirección IP y se borra al día siguiente.</p>} />',"privacy visit counting sentence");
       if(file.endsWith("/admin/login/page.tsx"))code=replaceRequired(code,"<LoginForm next={next} />", "<LoginForm next={next} passwordRecoveryAvailable />","native recovery entry");
       if(file.endsWith("/lib/admin-guard.ts")){
         const fallback='redirect("/admin/pedidos")';
@@ -132,8 +136,8 @@ ${end}`);
         // an authenticated availability screen, never an unsafe legacy form.
         const navHref='href: item.id === "resumen" ? "/admin" : `/admin/${item.id}`,';
         if(!code.includes(navHref))throw new Error('D1 admin navigation source drift');
-        code=code.replace(navHref,`href: ["resumen","productos","categorias","ajustes"].includes(item.id) ? (item.id === "resumen" ? "/admin" : \`/admin/\${item.id}\`) : \`/admin/estado?seccion=\${item.id}\`,
-      ...(!["resumen","productos","categorias","ajustes"].includes(item.id) ? { availabilityLabel: "Pendiente" } : {}),`);
+        code=code.replace(navHref,`href: ["resumen","productos","categorias","ajustes","visitas"].includes(item.id) ? (item.id === "resumen" ? "/admin" : \`/admin/\${item.id}\`) : \`/admin/estado?seccion=\${item.id}\`,
+      ...(!["resumen","productos","categorias","ajustes","visitas"].includes(item.id) ? { availabilityLabel: "Pendiente" } : {}),`);
         code=code.replace("        {children}",'<p role="status" className="mb-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">Catálogo de consultas: productos, categorías, proveedores y ajustes están disponibles. Las secciones marcadas «Pendiente» explican lo que falta para habilitarlas.</p>\n        {children}');
       }
       if(file.endsWith("/components/admin/product-images.tsx")){
@@ -162,8 +166,9 @@ ${end}`);
       if(file.endsWith("/app/layout.tsx")) {
         const header="          <SiteHeader />";
         if(!code.includes(header))throw new Error("D1 navigation progress layout source drift");
-        code='import { Suspense as NavigationSuspense } from "react";\nimport { NavigationProgress } from '+JSON.stringify(path.resolve(root,"workers/d1/navigation-progress.tsx").replaceAll("\\","/"))+';\n'+code;
-        code=code.replace(header,'          <NavigationSuspense fallback={null}><NavigationProgress /></NavigationSuspense>\n'+header);
+        code='import { Suspense as NavigationSuspense } from "react";\nimport { NavigationProgress } from '+JSON.stringify(path.resolve(root,"workers/d1/navigation-progress.tsx").replaceAll("\\","/"))+';\nimport { VisitBeacon } from '+JSON.stringify(path.resolve(root,"workers/d1/visit-beacon.tsx").replaceAll("\\","/"))+';\n'+code;
+        // First-party page counting, inside StorefrontOnly: never on /admin.
+        code=code.replace(header,'          <NavigationSuspense fallback={null}><NavigationProgress /></NavigationSuspense>\n          <NavigationSuspense fallback={null}><VisitBeacon /></NavigationSuspense>\n'+header);
       }
       if(file.endsWith("/components/search-box.tsx")||file.endsWith("/components/catalog-filters.tsx")) {
         code=code.replace(/^(\s*["']use client["'];)/,'$1\nimport { navigateWithProgress } from '+JSON.stringify(path.resolve(root,"workers/d1/navigation-progress.tsx").replaceAll("\\","/"))+';');

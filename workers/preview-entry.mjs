@@ -15,6 +15,7 @@ import { handleAdminRecovery } from "./d1/admin-recovery.mjs";
 import { handleCatalogApi } from "./d1/public-endpoints.mjs";
 import { robotsResponse } from "./d1/robots-response.mjs";
 import { handleInquiryMetrics } from "./d1/inquiry-metrics.mjs";
+import { handleVisitBeacon } from "./d1/visit-collect.mjs";
 export * from "vinext/server/fetch-handler";
 
 const previewWorker = {
@@ -26,6 +27,8 @@ const previewWorker = {
     if (env.WORKERS_D1_STAGING === "true") {
       const inquiryMetrics = await handleInquiryMetrics(request, env);
       if (inquiryMetrics) return inquiryMetrics;
+      const visitBeacon = await handleVisitBeacon(request, env, ctx);
+      if (visitBeacon) return visitBeacon;
       const blocked = d1StagingRoute(request);
       if (blocked) return protectStagingResponse(blocked);
       const bounded = await boundedAdminRequest(request);
