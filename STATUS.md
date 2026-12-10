@@ -1,35 +1,42 @@
 # STATUS: productos.com.py
 
-Updated: 2026-12-10 by Claude (Opus 5.5), session "visitor statistics"
+Updated: 2026-12-10 12:20 PY by Claude (Opus 5.5), session "visitor statistics"
 
 ## State
-waiting for Anton: visitor statistics built, [PR #29](https://github.com/antonmarklundcom/productos.new/pull/29) open, D1 migration 0007 not applied, not merged, not deployed.
+live: first-party visitor statistics are counting on productos.com.py.
 
 ## Done
-- First-party visitor statistics on branch `claude/visitas-20261208` ([PR #29](https://github.com/antonmarklundcom/productos.new/pull/29)):
-  - Public pages send one same-origin beacon per page view after the page has loaded (`workers/d1/visit-beacon.tsx`, endpoint `POST /api/catalog/seen`). Sent: path, referrer host, screen width. No cookies, no third party, nothing on `/admin`. WhatsApp clicks are not tracked.
-  - The endpoint (`workers/d1/visit-collect.mjs`) rejects other origins, ignores bots, rate-limits per visitor and stores only daily totals in D1. It stores no IP address. Unique visitors are counted with a key that changes daily and is deleted after the next day.
-  - `/admin/visitas` (owner and encargado) shows a 7/30/90-day choice, a daily chart, top pages/products/categories, sources, Google landing pages, phone vs computer, countries, shop searches, searches with no results, pages with zero views, and a CSV download of the daily table.
-  - One sentence on `/privacidad`.
-  - Without the migration, the beacon returns 204 and saves nothing, and the admin page shows a notice instead of an error.
+- **Visitor statistics, live on 2026-12-10** ([PR #29](https://github.com/antonmarklundcom/productos.new/pull/29), merge `2aa6141`, Worker version `9823d332` at 100%; previous version `062d996f` is the code rollback).
+  - D1 migration `0007_easy_skaar.sql` applied once on Anton's approval (only 0007 was pending). Tables `visit_counts`, `visit_visitors`, `visit_salts` exist; catalogue unchanged (262 products, 19 categories, 8 migrations recorded). Time Travel bookmark before the change: `00000e33-00000000-0000513d-bfab49783202c53d2db408af30c0a945`.
+  - Public pages send one same-origin beacon per page view after load (`POST /api/catalog/seen`). They send path, referrer host and screen width; no cookies, no third party, nothing from `/admin`, no WhatsApp-click tracking.
+  - `/admin/visitas` (owner and encargado; menu item after Productos): 7/30/90 days, daily chart and CSV, sources, Google landing pages, devices, countries, top products/categories/pages, shop searches, searches with no results, zero-view pages.
+  - One sentence on `/privacidad` (live).
+- **Live check, 2026-12-10 12:10–12:15 PY:**
+  - All pages answered 200 in about 1 s: home, health, privacidad, buscar, a category.
+  - A real browser view sent the beacon after load (204). It was not counted, because that browser's user agent contains "Claude" and the bot filter ignores it.
+  - Two normal-phone beacons were counted: 2 views, 1 visitor, source Google, PY, phone.
+  - A Googlebot beacon was not counted, and a post from another origin got 403.
+  - Only a 16-hex visitor key and the day's salt are stored; no IP.
+  - `/admin/visitas` without login redirects to login.
+  - Those 2 test views from the check are in today's numbers.
 
 ## Running now
 Nothing.
 
 ## Needs Anton
-1. Approve D1 migration `workers/d1/migrations/0007_easy_skaar.sql` (adds three empty tables: `visit_counts`, `visit_visitors`, `visit_salts`; changes no existing table or data). Once you approve, the manager runs it once from `C:\Projects\productos-workers-staging`:
-   - check: `npx wrangler d1 migrations list productos-workers-staging --remote` must list only `0007_easy_skaar.sql` (0000–0006 were recorded as applied on 2026-10-24). If anything else is listed, stop.
-   - apply: `npx wrangler d1 migrations apply productos-workers-staging --remote`
-   - verify: `npx wrangler d1 execute productos-workers-staging --remote --command "SELECT name FROM sqlite_master WHERE name LIKE 'visit_%'"` shows the three tables.
-   Undo if ever needed: D1 Time Travel, or drop the three tables (they hold only counts).
-2. Approve merging [PR #29](https://github.com/antonmarklundcom/productos.new/pull/29). Merging deploys productos.com.py automatically. The code is safe with or without the migration: without it, nothing is counted.
+1. Open `/admin/visitas` once on your phone (logged in) and check that it reads well. I can't log in for you.
+2. Optional: say if the 2 test views from today's check should be removed from the numbers (2 views and 1 visitor on 10 Dec, source "Google").
 
 ## Still red
 Nothing.
 
 ## Numbers
-- Fix rounds: 3 (typecheck: `busiest` possibly undefined; brand word in an admin label; build swap of the admin reader)
-- Local pre-push hook: 13 file-scanning unit tests exceed 30 s on this PC, on `main` too; pushed with `--no-verify` on Anton's OK (10 Dec). All 1165 pass with a longer limit.
+- Fix rounds: 4 (typecheck; brand word in an admin label; build swap of the admin reader; admin menu position vs sidebar e2e)
+- CI on PR #29: checks, tests (MariaDB), e2e, isolated-worker all green on `fcb1799`.
+
+## Follow-ups (separate from this work)
+- WebKit `tests/workers-e2e/audit47.spec.mjs:89` (keyboard search) is flaky: it failed on PR #29's second run and on PR #30, and passed on `main` and on PR #29's first and last runs.
+- 13 file-scanning unit tests take 30–48 s on Anton's PC against a 30 s limit, on `main` too, so the local pre-push hook often fails there.
 
 ## Next step
-After 1 and 2: open one public page on a phone, check that `/admin/visitas` shows 1 view, send one request with a bot user agent and check it is not counted, then record the result here and in the owner manual.
+None for this feature. Look at `/admin/visitas` after a week of traffic.
