@@ -120,6 +120,29 @@ export function sitePulseGuard(batch) {
   return problem || null;
 }
 
+/**
+ * Runs `work` with an abort signal and a hard deadline. The deadline settles the send even when `fetch` (or the body
+ * read) ignores the signal, so a hanging hub can never leave the cron's promise pending. It uses a plain setTimeout
+ * (kept alive in Node, unlike AbortSignal.timeout) and always clears it.
+ */
+export async function withDeadline(ms, work) {
+  const controller = new AbortController();
+  let timer;
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const error = new Error("site_pulse_timeout");
+      error.name = "TimeoutError";
+      controller.abort(error);
+      reject(error);
+    }, ms);
+  });
+  try {
+    return await Promise.race([work(controller.signal), deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Last Asunción day this isolate sent for: the cron fires once a day, this stops a duplicate fire in one isolate. */
 let sentDay = "";
 export function resetSitePulseState() { sentDay = ""; }
@@ -128,7 +151,7 @@ export function resetSitePulseState() { sentDay = ""; }
  * Collect, guard and send one batch. Never throws. Returns a small status for tests and logs:
  * "off" (not configured), "skipped" (already sent today in this isolate), "sent", "refused" (guard), "failed".
  */
-export async function sendSitePulse(env, { db = env?.DB, now = new Date(), fetchImpl = globalThis.fetch, includeOrders = false, log = console.warn } = {}) {
+export async function sendSitePulse(env, { db = env?.DB, now = new Date(), fetchImpl = globalThis.fetch, includeOrders = false, log = console.warn, timeoutMs = SITE_PULSE_TIMEOUT_MS } = {}) {
   const config = sitePulseConfig(env);
   if (!config) return { status: "off" };
   const today = paraguayDay(now);
@@ -139,13 +162,15 @@ export async function sendSitePulse(env, { db = env?.DB, now = new Date(), fetch
     const batch = buildSitePulseBatch({ metrics, version: sitePulseVersion(env), deployedAt: env?.CF_VERSION_METADATA?.timestamp, now });
     const problem = sitePulseGuard(batch);
     if (problem) { log(`site_pulse_guard_refused ${problem}`); return { status: "refused", problem }; }
-    const response = await fetchImpl(`${config.url}/ingest/v1/batch`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${config.token}`, "Content-Type": "application/json" },
-      body: JSON.stringify(batch),
-      signal: AbortSignal.timeout(SITE_PULSE_TIMEOUT_MS),
+    const { response, body } = await withDeadline(timeoutMs, async signal => {
+      const response = await fetchImpl(`${config.url}/ingest/v1/batch`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${config.token}`, "Content-Type": "application/json" },
+        body: JSON.stringify(batch),
+        signal,
+      });
+      return { response, body: await response.json().catch(() => null) };
     });
-    const body = await response.json().catch(() => null);
     if (!response.ok) { log(`site_pulse_send_failed http_${response.status}`); return { status: "failed", http: response.status }; }
     sentDay = today;
     if (body?.rejected?.length) log(`site_pulse_items_rejected ${body.rejected.map(r => `${r.path}:${r.reason}`).join(",").slice(0, 300)}`);

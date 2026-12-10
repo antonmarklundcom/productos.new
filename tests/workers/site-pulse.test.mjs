@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import ts from "typescript";
 import {
   SITE_PULSE_CRON, SITE_PULSE_SITE, SOLD_STATUSES, sendSitePulse, resetSitePulseState, sitePulseConfig, sitePulseGuard,
-  paraguayDayStartUtc, collectSitePulseMetrics, buildSitePulseBatch,
+  paraguayDayStartUtc, collectSitePulseMetrics, buildSitePulseBatch, withDeadline,
 } from "../../workers/d1/site-pulse.mjs";
 
 // 2026-12-09 23:50 in Asunción (UTC-3): "today" is 2026-12-09, "yesterday" 2026-12-08.
@@ -169,16 +169,44 @@ test("failures are swallowed: network error, timeout, HTTP error, bad JSON, brok
   assert.equal(calls.length, 1);
 });
 
-test("a real timeout is enforced by the signal and swallowed", async () => {
+test("a hanging hub times out: the fetch is aborted and the failure swallowed", async () => {
   const { db } = database();
   const logs = [];
-  const hang = (_url, init) => new Promise((_, reject) => init.signal.addEventListener("abort", () => reject(init.signal.reason)));
-  const original = AbortSignal.timeout;
-  AbortSignal.timeout = () => original.call(AbortSignal, 20);
-  try {
-    assert.equal((await sendSitePulse(env(), { db, now: tick, fetchImpl: hang, log: l => logs.push(l) })).status, "failed");
-  } finally { AbortSignal.timeout = original; }
+  let aborted = false;
+  // Honours the signal like a real fetch: rejects with the abort reason.
+  const hang = (_url, init) => new Promise((_, reject) => init.signal.addEventListener("abort", () => { aborted = true; reject(init.signal.reason); }));
+  assert.equal((await sendSitePulse(env(), { db, now: tick, fetchImpl: hang, timeoutMs: 20, log: l => logs.push(l) })).status, "failed");
+  assert.equal(aborted, true);
   assert.deepEqual(logs, ["site_pulse_send_failed timeout"]);
+});
+
+test("the deadline holds even when fetch ignores the signal and never settles", async () => {
+  const { db } = database();
+  const logs = [];
+  const started = Date.now();
+  const never = () => new Promise(() => {});
+  assert.equal((await sendSitePulse(env(), { db, now: tick, fetchImpl: never, timeoutMs: 20, log: l => logs.push(l) })).status, "failed");
+  assert.ok(Date.now() - started < 2000);
+  assert.deepEqual(logs, ["site_pulse_send_failed timeout"]);
+});
+
+test("the deadline also covers a response body that never finishes", async () => {
+  const { db } = database();
+  const logs = [];
+  const slowBody = async () => ({ ok: true, status: 200, json: () => new Promise(() => {}) });
+  assert.equal((await sendSitePulse(env(), { db, now: tick, fetchImpl: slowBody, timeoutMs: 20, log: l => logs.push(l) })).status, "failed");
+  assert.deepEqual(logs, ["site_pulse_send_failed timeout"]);
+  // Not counted as sent: the next call the same day tries again.
+  const { fn, calls } = fakeFetch();
+  assert.equal((await sendSitePulse(env(), { db, now: tick, fetchImpl: fn })).status, "sent");
+  assert.equal(calls.length, 1);
+});
+
+test("withDeadline returns the result and leaves no timer behind", async () => {
+  const before = process.getActiveResourcesInfo().filter(r => r === "Timeout").length;
+  assert.equal(await withDeadline(60_000, async signal => { assert.ok(signal instanceof AbortSignal); return 7; }), 7);
+  await assert.rejects(withDeadline(60_000, async () => { throw new TypeError("boom"); }), TypeError);
+  assert.equal(process.getActiveResourcesInfo().filter(r => r === "Timeout").length, before);
 });
 
 test("same-day resend is idempotent: once per isolate, and a resend from a new isolate is byte-identical", async () => {
